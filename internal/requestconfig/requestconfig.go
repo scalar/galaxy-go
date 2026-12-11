@@ -158,7 +158,8 @@ func NewRequestConfig(ctx context.Context, method string, u string, body interfa
 		if params != "" {
 			parsed, err := url.Parse(u)
 			if err != nil {
-				return nil, err
+				// The parse error quotes the URL, credentials included.
+				return nil, redact.URLError(err)
 			}
 			if parsed.RawQuery != "" {
 				parsed.RawQuery = parsed.RawQuery + "&" + params
@@ -191,7 +192,8 @@ func NewRequestConfig(ctx context.Context, method string, u string, body interfa
 
 	req, err := http.NewRequestWithContext(ctx, method, u, nil)
 	if err != nil {
-		return nil, err
+		// A URL that does not parse is quoted in the error, credentials included.
+		return nil, redact.URLError(err)
 	}
 	if reader != nil {
 		req.Header.Set("Content-Type", contentType)
@@ -676,7 +678,8 @@ func (cfg *RequestConfig) Execute() (err error) {
 
 	cfg.Request.URL, err = cfg.BaseURL.Parse(strings.TrimLeft(cfg.Request.URL.String(), "/"))
 	if err != nil {
-		return err
+		// The parse error quotes the URL, credentials included.
+		return redact.URLError(err)
 	}
 	// A path that resolves to an absolute URL (one passed to the raw `Client.Get`, or a path
 	// parameter that starts with `scheme:`) would send the client's credentials to whatever
@@ -895,7 +898,7 @@ func (cfg *RequestConfig) Execute() (err error) {
 		return nil
 	}
 
-	// If we are not json, return plaintext
+	// A body that is not json goes into a string or []byte destination as-is.
 	contentType := res.Header.Get("content-type")
 	mediaType, _, _ := mime.ParseMediaType(contentType)
 	isJSON := strings.Contains(mediaType, "application/json") || strings.HasSuffix(mediaType, "+json")
@@ -903,18 +906,22 @@ func (cfg *RequestConfig) Execute() (err error) {
 		switch dst := cfg.ResponseBodyInto.(type) {
 		case *string:
 			*dst = string(contents)
+			return nil
 		case **string:
 			tmp := string(contents)
 			*dst = &tmp
+			return nil
 		case *[]byte:
 			*dst = contents
+			return nil
 		case **[]byte:
 			tmp := contents
 			*dst = &tmp
-		default:
-			return fmt.Errorf("expected destination type of 'string' or '[]byte' for responses with content-type '%s' that is not 'application/json'", contentType)
+			return nil
 		}
-		return nil
+		// Any other destination is a struct, slice or map typed from the documented response schema,
+		// and parsing the body as json is the only way to fill one: an API that documents an object
+		// under `text/plain` still sends that object as json text.
 	}
 
 	switch dst := cfg.ResponseBodyInto.(type) {
@@ -933,6 +940,9 @@ func (cfg *RequestConfig) Execute() (err error) {
 		}
 		err = json.NewDecoder(bytes.NewReader(contents)).Decode(cfg.ResponseBodyInto)
 		if err != nil {
+			if !isJSON {
+				return fmt.Errorf("error parsing response with content-type '%s' as json: %w", contentType, err)
+			}
 			return fmt.Errorf("error parsing response json: %w", err)
 		}
 	}
@@ -1088,7 +1098,8 @@ func WithDefaultBaseURL(baseURL string) RequestOption {
 	u, err := url.Parse(baseURL)
 	return RequestOptionFunc(func(r *RequestConfig) error {
 		if err != nil {
-			return err
+			// The parse error quotes the URL, credentials included.
+			return redact.URLError(err)
 		}
 		r.DefaultBaseURL = u
 		return nil

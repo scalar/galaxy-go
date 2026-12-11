@@ -43,6 +43,31 @@ func (r *Error) Error() string {
 	return fmt.Sprintf("%s \"%s\": %d %s %s", r.Request.Method, redact.URL(r.Request.URL), r.Response.StatusCode, http.StatusText(r.Response.StatusCode), redact.MessageBody(r.JSON.RawJSON()))
 }
 
+// GoString is the error's %#v form. Without it the default struct dump prints the private raw
+// body verbatim, and an error body often echoes the request URL, credentials included. It prints the
+// status, the method and the masked URL, and the body masked by the printed-URL rule and cut where
+// Error() cuts it (redact.MaskedPrefix), quoted. A value receiver, so a dereferenced Error is covered
+// too; a nil *Error prints as <nil>. RawJSON() and the fields keep the response as received: only
+// the printed form is masked.
+func (r Error) GoString() string {
+	request := ""
+	if r.Request != nil {
+		request = r.Request.Method + " " + redact.URL(r.Request.URL)
+	}
+	return fmt.Sprintf("&apierror.Error{StatusCode:%d, Request:%q, Body:%q}", r.StatusCode, request, redact.MaskedPrefix(r.JSON.raw))
+}
+
+// String is the printed form of an Error value, which is not itself an error (Error() has a pointer
+// receiver): without it %v, %+v and %s of a dereferenced Error fall back to the default struct dump
+// and print the raw body. A *Error is unaffected, since fmt checks error before Stringer. An Error
+// built without its request or response, which Error() reads, prints its %#v form instead.
+func (r Error) String() string {
+	if r.Request == nil || r.Response == nil {
+		return r.GoString()
+	}
+	return (&r).Error()
+}
+
 // DumpRequest returns the request that failed as it went out, with its credential headers
 // replaced and the credential values in its URL and body masked. The request itself is left as it
 // was sent.

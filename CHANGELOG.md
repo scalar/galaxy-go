@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.1](https://github.com/scalar/galaxy-go/compare/v0.4.0...v0.4.1) (2026-12-11)
+
+
+### Chores
+
+* **api:** update generated SDK content ([7ea777f](https://github.com/scalar/galaxy-go/commit/7ea777f2af5e34e41a405ea7b40d765974bdfa18))
+* **api:** update generated SDK content ([5443516](https://github.com/scalar/galaxy-go/commit/5443516214e4b36dc0f69ff361992e7c807a2e67))
+
 ## [0.4.0](https://github.com/scalar/galaxy-go/compare/v0.3.2...v0.4.0) (2026-11-25)
 
 

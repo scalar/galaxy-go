@@ -12,11 +12,14 @@ The full API of this library can be found in [api.md](./api.md).
 - [Usage](#usage)
 - [API Reference](./api.md)
 - [Authentication](#authentication)
+- [File uploads](#file-uploads)
 - [Errors](#errors)
 - [Client Options](#client-options)
 - [Request Options](#request-options)
 - [Retries and Timeouts](#retries-and-timeouts)
 - [Webhooks](#webhooks)
+- [Raw responses](#raw-responses)
+- [Undocumented requests](#undocumented-requests)
 - [Helpers](#helpers)
 - [Logging](#logging)
 - [Requirements](#requirements)
@@ -90,6 +93,12 @@ Declared schemes:
 - `apiKeyCookie` API key in cookie `api_key`
 - `oAuth2` OAuth2/OpenID Connect
 - `openIdConnect` OAuth2/OpenID Connect
+
+<br />
+
+## File uploads
+
+A file field is `param.Field[io.Reader]`. The part's file name comes from the reader's `Filename() string` method, or else its `Name() string` method, as an `*os.File` from `os.Open` has (only the base name is sent), and is `anonymous_file` otherwise. Its content type comes from a `ContentType() string` method, and is `application/octet-stream` otherwise. `sdk.FileParam(reader, filename, contentType)` wraps any reader with both, already as a field.
 
 <br />
 
@@ -187,9 +196,51 @@ The same resource also has:
 
 <br />
 
+## Raw responses
+
+Pass `option.WithResponseInto` to capture the `*http.Response` a call received, alongside the value it returns:
+
+```go
+var httpResponse *http.Response
+planet, err := client.Planets.List(context.Background(), sdk.PlanetListParams{
+	Limit:  sdk.F[int64](10),
+	Offset: sdk.F[int64](0),
+}, option.WithResponseInto(&httpResponse))
+if err != nil {
+	panic(err)
+}
+
+fmt.Println(planet)
+fmt.Println(httpResponse.StatusCode, httpResponse.Header)
+
+// imports: "context", "fmt", "github.com/scalar/galaxy-go/option", "net/http", sdk "github.com/scalar/galaxy-go"
+```
+
+The response body has already been read into the returned value. To decode it into a type of your own instead, pass `option.WithResponseBodyInto(&dst)`.
+
+<br />
+
+## Undocumented requests
+
+For an endpoint the SDK has no method for, call the client’s `Get`, `Post`, `Put`, `Patch` or `Delete`, or `Execute` with any method, with a path relative to the base URL. A params value that is not one of the SDK’s params types is sent as a JSON body, and the response is decoded into the value you point at:
+
+```go
+var result map[string]any
+err := client.Post(context.TODO(), "/undocumented/endpoint", map[string]any{"name": "value"}, &result)
+if err != nil {
+	panic(err)
+}
+fmt.Println(result)
+
+// imports: "context", "fmt"
+```
+
+These calls go through the client’s authentication, retries and timeouts like any generated method. To send what the document does not describe on a generated call, pass request options to it: `option.WithJSONSet(key, value)` sets a property of the JSON body, `option.WithQuery(key, value)` a query parameter, and `option.WithHeader(key, value)` a header.
+
+<br />
+
 ## Helpers
 
-- Pass `option.WithResponseInto(&raw)` to capture the underlying `*http.Response` for a request.
 - Use the generated `F`, `Null`, `Raw`, `Int`, `String`, `Float`, `Bool`, and `FileParam` helpers when setting optional params.
 
 <br />
