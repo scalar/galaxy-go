@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/scalar/galaxy-go/internal/redact"
 	"github.com/scalar/galaxy-go/internal/requestconfig"
 	"github.com/tidwall/sjson"
 )
@@ -31,7 +32,8 @@ func WithBaseURL(base string) RequestOption {
 
 	return requestconfig.RequestOptionFunc(func(r *requestconfig.RequestConfig) error {
 		if err != nil {
-			return fmt.Errorf("requestoption: WithBaseURL failed to parse url %s", err)
+			// The parse error quotes the URL, userinfo and query credentials included.
+			return fmt.Errorf("requestoption: WithBaseURL failed to parse url %s", redact.URLError(err))
 		}
 
 		r.BaseURL = u
